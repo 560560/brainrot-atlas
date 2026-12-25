@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#bceaff">
+  <meta name="description" content="Вращай 3D-фигурки брейнротов, рассматривай детали и слушай описания и авторские легенды на русском языке.">
+  <title>Brainrot Atlas - энциклопедия брейнротов</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="preload" href="./assets/unbounded-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="modulepreload" href="./data.js">
+  <link rel="modulepreload" href="./artwork.js">
+  <link rel="modulepreload" href="./previews.js">
+  <link rel="modulepreload" href="./rotation.js">
+  <link rel="modulepreload" href="./models-cache.js">
+  <link rel="modulepreload" href="./narrator.js">
+  <link rel="modulepreload" href="./viewer.js">
+  <link rel="modulepreload" href="./vendor/decode.js">
+  <link rel="modulepreload" href="./framing.js">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="icons">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.7C10.7 19.8 2 14.6 2 8.6a5.4 5.4 0 0 1 10-2.7 5.4 5.4 0 0 1 10 2.7c0 6-8.7 11.2-10 12.1Z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19.7 9.9C19.7 15.3 12 22 12 22S4.3 15.3 4.3 9.9a7.7 7.7 0 1 1 15.4 0Z"/><circle cx="12" cy="10" r="2.9"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.4C10 4.6 5.7 4 2 5v14c3.9-1 7.2-.5 10 1.1 2.8-1.6 6.1-2.1 10-1.1V5c-3.7-1-8-.4-10 1.4Zm0 0v13"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10.5 10.5 0 0 1 0 14"/></symbol>
+    <symbol id="i-silent" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4ZM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m12-6h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4m12-6v4a2 2 0 0 1-2 2h-4"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M9 8C5 8.5 1.5 10 1.5 12.5c0 3 6.1 5 12 4.7m2.8-.5c4-.9 6.2-2.4 6.2-4.2C22.5 10 19 8.5 15 8m-4.8 6.4 3.2 2.8-3.2 3.2"/><path d="M12 4.5v5"/></symbol>
+    <symbol id="i-voice" viewBox="0 0 24 24"><path stroke-width="2.4" d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 4.4a1 1 0 0 1 1.5-.9l12 7.6a1 1 0 0 1 0 1.8L8 20.5a1 1 0 0 1-1.5-.9z"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><g transform="rotate(-13 12 12)"><rect x="3.3" y="3.3" width="17.4" height="17.4" rx="4.3"/><g stroke-width="2.9"><path d="M8 8h.02m4 4h.02m4 4h.02M8 16h.02m8-8h.02"/></g></g></symbol>
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.3 11a8.6 8.6 0 1 1 2 6.6M3.3 4.9V11h6"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m14.7 5.8-6.2 6.2 6.2 6.2"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.3 5.8 6.2 6.2-6.2 6.2"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m14 6 2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6-1m-2 5-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 1M9 15l6-6"/></symbol>
+  </svg>
+  <main id="atlas" data-scene="beach">
+    <div class="backdrop" id="landscape" aria-hidden="true"></div>
+    <div class="veil"></div>
+    <header>
+      <a class="brand" id="home" href="#tralalero" aria-label="Brainrot Atlas, к первому герою">
+        <svg viewBox="0 0 56 50" class="logo" aria-hidden="true">
+          <g stroke="#112643" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-10 28 25)">
+            <path fill="#ff809b" d="M15 39C5 40-1 29 5 22 2 15 8 9 14 10c3-8 13-9 18-4 8-3 15 2 15 9 8 3 9 16 1 20-1 7-10 10-17 6l-4 5-8-2 2-6Z"/>
+            <path d="M14 10q5 1 5 6m13-10q-4 2-3 7m18 2q-4-1-6 2M5 22q4-3 8-1M15 39q-4-4-1-8" fill="none"/>
+            <g fill="#fff"><ellipse cx="25" cy="25" rx="6" ry="8"/><ellipse cx="37" cy="24" rx="6" ry="8"/></g>
+            <path stroke-width="4" d="M27 25v2m12-3v2"/>
+          </g>
+        </svg><span>brainrot<span class="brand-mini">atlas</span></span>
+      </a>
+      <div class="header-tools">
+        <button class="glass catalogue" id="open" aria-haspopup="dialog"><svg><use href="#i-grid"/></svg>Коллекция <b id="total"></b></button>
+        <button id="random" class="round glass" title="Случайный герой" aria-label="Случайный герой"><svg><use href="#i-dice"/></svg></button>
+        <button id="sound" class="round glass" title="Звуки природы" aria-label="Звуки природы" aria-pressed="false"><svg><use href="#i-silent"/></svg></button>
+      </div>
+    </header>
+    <div class="copy" id="intro">
+      <div class="biome"><svg><use href="#i-pin"/></svg><span id="habitat"></span></div>
+      <h1 id="name" aria-live="polite" aria-atomic="true"></h1>
+      <p class="description" id="description"></p>
+    </div>
+    <div class="actions" id="actions">
+      <button class="primary listen" id="listen" aria-label="Слушать описание" title="Слушать описание"><svg aria-hidden="true"><use href="#i-voice"/></svg><span>Слушать</span></button>
+      <button class="glass" id="story" aria-haspopup="dialog" aria-label="Читать легенду"><svg aria-hidden="true"><use href="#i-book"/></svg>Легенда</button>
+      <button class="round glass heart" id="like" aria-label="В избранное" title="В избранное" aria-pressed="false"><svg><use href="#i-heart"/></svg></button>
+      <button class="round glass compact-zoom" id="mobile-zoom" aria-label="Рассмотреть в 3D"><svg><use href="#i-zoom"/></svg></button>
+    </div>
+    <div id="stage" tabindex="0" role="img" aria-describedby="help">
+      <div id="subject">
+        <div id="shadow"></div>
+        <div id="posters"></div>
+        <canvas id="canvas" aria-hidden="true"></canvas>
+      </div>
+    </div>
+    <div id="model-controls">
+      <div id="help"><svg><use href="#i-rotate"/></svg><span>Потяни, чтобы вращать</span></div>
+      <button class="glass" id="inspect"><svg><use href="#i-zoom"/></svg>Рассмотреть</button>
+    </div>
+    <footer>
+      <div class="cue"><span class="mouse"></span>Листай дальше</div>
+      <nav aria-label="Герои атласа">
+        <button class="round glass" id="prev" aria-label="Предыдущий брейнрот"><svg><use href="#i-prev"/></svg></button>
+        <div id="strip"></div>
+        <button class="round glass" id="next" aria-label="Следующий брейнрот"><svg><use href="#i-next"/></svg></button>
+      </nav>
+      <div class="counter"><strong id="number"></strong><span id="count"></span></div>
+    </footer>
+    <div id="inspect-head" hidden><strong id="inspect-name"></strong>
+      <button id="done" class="glass">Готово <svg><use href="#i-x"/></svg></button>
+    </div>
+    <div id="panel" hidden>
+      <button class="round" id="out" aria-label="Уменьшить">−</button>
+      <input id="zoom" type="range" min="0.7" max="2.5" value="1" step=".01" aria-label="Масштаб">
+      <button class="round" id="in" aria-label="Увеличить">+</button>
+      <button id="autoplay" aria-label="Автовращение" title="Автовращение" aria-pressed="false"><svg><use href="#i-rotate"/></svg><span>Автовращение</span></button>
+      <button class="round" id="reset" aria-label="Сбросить ракурс" title="Сбросить ракурс"><svg><use href="#i-reset"/></svg></button>
+    </div>
+    <span id="preparing" role="status" hidden>Загружаю 3D</span>
+    <p id="status" role="status"></p>
+    <noscript>Для вращения фигурок и чтения коллекции включите JavaScript.</noscript>
+  </main>
+
+  <dialog id="collection" aria-labelledby="collection-title">
+    <div class="dialog-body">
+      <div class="heading"><h2 id="collection-title">Коллекция</h2>
+      <button class="round close" aria-label="Закрыть коллекцию"><svg><use href="#i-x"/></svg></button></div>
+      <div class="search">
+        <label><svg><use href="#i-find"/></svg><input id="query" type="search" placeholder="Имя, животное или место" aria-label="Поиск по коллекции" autocomplete="off" autofocus></label>
+        <button id="likes" class="heart" aria-label="Избранное" aria-pressed="false"><svg><use href="#i-heart"/></svg><span>Избранное</span></button>
+      </div>
+      <div class="filters"><div id="filters" role="group" aria-label="Места обитания"></div><span id="found" role="status"></span></div>
+      <div class="scrollable" id="results" tabindex="0" aria-label="Результаты поиска">
+        <div id="grid"></div>
+        <div id="empty" hidden><strong></strong><p></p><button class="primary" id="clear">Показать всех</button></div>
+        <p id="about">Фанатская энциклопедия интернет-фольклора. У героев бывают разные имена и облики. Фигурки и легенды созданы для Brainrot Atlas. Имена сверены с подборками <a href="https://skibiditimes.com/italian-brainrot/" rel="noopener noreferrer" target="_blank">Skibidi Times</a>, <a href="https://www.brainrotify.me/italian-brainrot" rel="noopener noreferrer" target="_blank">Brainrotify</a> и <a href="https://stealabrainrot.wiki/wiki/trio-brainrots/" rel="noopener noreferrer" target="_blank">каталогом троек</a>.</p>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="legend" aria-labelledby="story-name">
+    <button class="round close" aria-label="Закрыть легенду" autofocus><svg><use href="#i-x"/></svg></button>
+    <article id="article"></article>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
