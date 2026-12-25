@@ -8,7 +8,7 @@
 }
 *{box-sizing:border-box}
 *[hidden]{display:none!important}
-html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior-y:none}
 svg{display:block;width:1.34rem;height:1.34rem;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none}
 .icons{position:absolute;width:0;height:0}
 button,a,input{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -72,7 +72,10 @@ h1 span{display:block;white-space:nowrap;width:max-content}
 .listen{position:relative;overflow:hidden;font-variant-numeric:tabular-nums;isolation:isolate}
 .listen span{width:4.4em}
 .listen[data-state="playing"]::after,.listen[data-state="paused"]::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--played,0%);background:currentColor;opacity:.16;z-index:-1}
-.listen[data-state="waiting"] svg{opacity:.6}
+.listen[data-state="waiting"] svg{border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:waiting .7s linear infinite}
+.listen[data-state="waiting"] use{display:none}
+@keyframes waiting{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.listen[data-state="waiting"] svg{animation:none}}
 .compact-zoom{display:none}
 #stage{position:absolute;inset:0;z-index:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;outline-offset:-6px}
 #stage:active{cursor:grabbing}
@@ -87,6 +90,8 @@ h1 span{display:block;white-space:nowrap;width:max-content}
 [data-float] #shadow,.inspecting #shadow{display:none}
 #model-controls{position:absolute;bottom:calc(var(--foot) + var(--tile) + 4vh);left:var(--x);transform:translateX(-50%);z-index:2;gap:1.1rem;white-space:nowrap}
 #model-controls button,#done{min-height:2.9rem;font-size:.96rem;padding:0 1.17rem}
+#model-controls{pointer-events:none}
+#inspect{pointer-events:auto}
 #model-controls button svg{width:1.15rem}
 #help{gap:.42rem;font-size:.94rem;font-weight:700;color:var(--navy);text-shadow:0 1px 5px #fff9}
 #help svg{width:1.7rem;height:1.7rem}

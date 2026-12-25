@@ -1,7 +1,7 @@
 import {canPrepare} from './artwork.js';
 import {modelCache} from './models-cache.js';
 
-export function rotation({canvas,stage,subject,root,notice,onStep,current,reduced,finishTransition,nearbyModels,onInspect}){
+export function rotation({canvas,stage,subject,root,notice,onStep,current,reduced,finishTransition,nearbyModels,onInspect,onDone}){
   const $=id=>document.getElementById(id);
   let view,loaded,starting,library,request,unavailable=false;
   let releaseTimer,loadingTimer,bounce;
@@ -151,6 +151,7 @@ export function rotation({canvas,stage,subject,root,notice,onStep,current,reduce
     if(inspecting===active)return;
     releaseTravel(false);
     if(active)focusBefore=document.activeElement;
+    else{gesture=null;pointers.clear()}
     inspecting=active;
     root.classList.toggle('inspecting',active);
     $('inspect-head').hidden=$('panel').hidden=!active;
@@ -162,7 +163,9 @@ export function rotation({canvas,stage,subject,root,notice,onStep,current,reduce
     }else{
       still();zoom=target=1;$('zoom').value='1';
       $('posters').style.scale='';
-      focusBefore?.focus({preventScroll:true});
+      const back=focusBefore?.matches('button')?focusBefore:stage;
+      back.focus({preventScroll:true});
+      if(document.activeElement!==back)stage.focus({preventScroll:true});
     }
     window.dispatchEvent(new Event('resize'));
     schedule();
@@ -219,6 +222,8 @@ export function rotation({canvas,stage,subject,root,notice,onStep,current,reduce
     if(pointers.size>1)return;
     still();
     gesture={ratio:Math.PI*1.48/Math.max(280,subject.offsetWidth),x:e.clientX,y:e.clientY,firstX:e.clientX,firstY:e.clientY,t:e.timeStamp,touch:e.pointerType==='touch'};
+    // WebViews that deliver the screen edge to the page instead of the OS.
+    if(inspecting&&gesture.touch&&e.clientX<=22)gesture.edge=true;
     ensure();
   });
   stage.addEventListener('pointermove',e=>{
@@ -233,7 +238,8 @@ export function rotation({canvas,stage,subject,root,notice,onStep,current,reduce
     if(!g.kind){
       const x=Math.abs(e.clientX-g.firstX),y=Math.abs(e.clientY-g.firstY);
       if(Math.hypot(x,y)<5)return;
-      g.kind=g.touch&&!inspecting&&y>x*1.12?'travel':'rotate';
+      if(g.edge&&dx>0&&x>y*1.5)g.kind='back';
+      else g.kind=g.touch&&!inspecting&&y>x*1.12?'travel':'rotate';
     }
     if(g.kind==='travel'&&!reduced.matches){
       const shift=64*Math.tanh((e.clientY-g.firstY)/128);
@@ -251,11 +257,18 @@ export function rotation({canvas,stage,subject,root,notice,onStep,current,reduce
   function release(e){
     if(!pointers.delete(e.pointerId))return;
     const g=gesture;if(!g)return;
-    if(g.kind==='pinch'&&pointers.size)return;
+    if(g.kind==='pinch'&&pointers.size){
+      if(pointers.size===1){
+        const [p]=pointers.values();
+        gesture={...p,kind:'rotate',t:e.timeStamp,ratio:Math.PI*1.48/Math.max(280,subject.offsetWidth)};
+      }
+      return;
+    }
     gesture=null;
     if(e.type==='pointercancel'||e.type==='lostpointercapture'){velocity=0;releaseTravel(true);return}
     const dy=e.clientY-g.firstY;
-    if(g.kind==='travel'&&Math.abs(dy)>36)onStep(dy<0?1:-1);
+    if(g.kind==='back'&&e.clientX-g.firstX>55&&inspecting)onDone();
+    else if(g.kind==='travel'&&Math.abs(dy)>36)onStep(dy<0?1:-1);
     else if(g.kind==='travel')releaseTravel(true);
     else if(g.kind==='rotate'){if(e.timeStamp-g.t>70)velocity=0;schedule()}
   }
@@ -268,7 +281,7 @@ export function rotation({canvas,stage,subject,root,notice,onStep,current,reduce
   $('in').onclick=()=>setZoom(target+.15);
   $('zoom').oninput=e=>setZoom(Number(e.target.value));
   $('reset').onclick=reset;
-  $('done').onclick=()=>inspection(false);
+  $('done').onclick=onDone;
   $('inspect').onclick=$('mobile-zoom').onclick=()=>inspection(true);
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
@@ -308,7 +321,7 @@ export function rotation({canvas,stage,subject,root,notice,onStep,current,reduce
     }
   });
   return {
-    clear,enter,pause,canvasReturned:present,
+    clear,enter,pause,inspect:inspection,canvasReturned:present,
     hint(id,delay){if(!unavailable&&canPrepare())models.hint(id,delay)},
     catalogue(ids){if(!unavailable)models.catalogue(ids)},
     cancelHint:models.cancelHint,
@@ -317,7 +330,7 @@ export function rotation({canvas,stage,subject,root,notice,onStep,current,reduce
     resize(){size();schedule()},
     wheel(delta){setZoom(target-delta*.0015)},
     keyboard(key){
-      if(key==='Escape')inspection(false);
+      if(key==='Escape')onDone();
       if(key==='+'||key==='=')setZoom(target+.15);
       if(key==='-')setZoom(target-.15);
       if(key.startsWith('Arrow')){

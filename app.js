@@ -10,7 +10,7 @@ const collection=$('collection'),story=$('legend');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const portrait=matchMedia('(max-aspect-ratio: 1/1),(max-width:740px) and (min-height:560px)');
 const wrap=i=>(i%list.length+list.length)%list.length;
-const selected=()=>Math.max(0,list.findIndex(c=>c.id===location.hash.slice(1)));
+const selected=()=>Math.max(0,list.findIndex(c=>c.id===location.hash.slice(1).split('/')[0]));
 let index=selected(),transition=null,activeFilter='',favoritesOnly=false;
 let noticeTimer,layoutFrame=0,audio;
 const current=()=>list[index];
@@ -28,8 +28,39 @@ const notice=text=>{
   noticeTimer=setTimeout(()=>$('status').textContent='',2400);
 };
 const canvas=$('canvas');
-const voice=narrator({notice,duck:playing=>audio?.duck(playing)});
-const viewing=rotation({canvas,stage,subject,root,current,reduced,notice,onStep:step,finishTransition,nearbyModels,onInspect:voice.stop});
+const voice=narrator({notice,neighbours,duck:playing=>audio?.duck(playing)});
+const viewing=rotation({canvas,stage,subject,root,current,reduced,notice,onStep:step,finishTransition,nearbyModels,onInspect:openModel,onDone:closeModel});
+const modelHash=()=> '#'+current().id+'/3d';
+const inModelEntry=()=>location.hash===modelHash()&&history.state?.atlas3d===current().id;
+let closingModel=false;
+function openModel(){
+  voice.stop();
+  if(!inModelEntry())history.pushState({atlas3d:current().id},'',modelHash());
+}
+function closeModel(){
+  if(closingModel||!viewing.inspecting)return;
+  if(inModelEntry()){
+    closingModel=true;
+    history.back();
+  }
+  else viewing.inspect(false);
+}
+function restoreLocation(){
+  closingModel=false;
+  const to=selected();
+  const zoom=location.hash==='#'+list[to].id+'/3d';
+  if(viewing.inspecting&&(!zoom||index!==to))viewing.inspect(false);
+  if(index!==to||zoom){
+    if(story.open)story.close();
+    if(collection.open)collection.close();
+    if(index!==to)go(to);
+  }
+  if(zoom&&!viewing.inspecting){
+    // A shared /3d link has no parent card yet. Give Back a local destination.
+    if(!inModelEntry())history.replaceState(null,'','#'+current().id);
+    viewing.inspect(true);
+  }
+}
 const savedKey='brainrot-atlas:stars:1';
 let favorites=new Set();
 try{favorites=new Set(JSON.parse(localStorage.getItem(savedKey)||'[]').filter(id=>list.some(c=>c.id===id)))}catch{}
@@ -159,7 +190,6 @@ function requestLayout(){
 }
 window.addEventListener('resize',requestLayout);
 function setInfo(c){
-  voice.stop();
   voice.bind($('listen'),c.id,'card');
   root.dataset.scene=c.scene;
   root.toggleAttribute('data-dark',dark.has(c.scene));
@@ -175,7 +205,7 @@ function setInfo(c){
   stage.setAttribute('aria-label',c.name+'. '+c.description+' Перетащите для вращения или нажмите Enter для осмотра.');
   document.title=c.name+' - Brainrot Atlas';
   document.querySelector('meta[name=theme-color]').content=dark.has(c.scene)?'#132342':c.color;
-  if(location.hash!=='#'+c.id)history.replaceState(null,'','#'+c.id);
+  if(location.hash!=='#'+c.id&&location.hash!==modelHash())history.replaceState(null,'','#'+c.id);
   markFavorite();layout();
   audio?.change(c.scene);
 }
@@ -202,6 +232,8 @@ function go(to,dir=0){
   if(viewing.inspecting)return;
   to=wrap(to);
   if(to===index)return;
+  // Silence even a pending play() before measuring or uploading the next model.
+  voice.stop();
   const d=dir||((to-index+list.length)%list.length<=list.length/2?1:-1);
   const animate=!reduced.matches&&!!subject.animate&&!document.hidden;
   const from=animate?subject.getBoundingClientRect():null;
@@ -250,7 +282,8 @@ $('prev').onclick=()=>step(-1);
 $('next').onclick=()=>step(1);
 $('home').onclick=e=>{e.preventDefault();go(0)};
 $('random').onclick=()=>step(1+Math.floor(Math.random()*(list.length-1)));
-window.addEventListener('hashchange',()=>{if(viewing.inspecting)viewing.keyboard('Escape');go(selected())});
+window.addEventListener('popstate',restoreLocation);
+window.addEventListener('hashchange',restoreLocation);
 const modal=()=>collection.open||story.open;
 
 // The document does not scroll. Leave browser zoom and native dialog scrolling alone.
@@ -493,4 +526,5 @@ $('count').textContent='/ '+list.length;
 art.show(current());
 setInfo(current());
 viewing.enter();
+restoreLocation();
 document.fonts.ready.then(()=>{titleWidths.clear();requestLayout()});

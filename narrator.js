@@ -1,7 +1,43 @@
-// Recorded speech is separate from the optional ambient soundscape. No audio
-// element or network request is created until somebody presses a listen button.
-export function narrator({notice,duck}){
-  let active;
+import {canPrepare} from './artwork.js';
+
+// Keep short recordings only for the current card and its immediate neighbours.
+// The first press opts into warming for this visit. Stories are always on demand.
+const recording=(part,id)=>'./voice/'+part+'/'+id+'.mp3?v=2';
+export function narrator({notice,duck,neighbours}){
+  let active,enabled=false,warmTimer,revision=0;
+  const clips=new Map();
+  function discard(id){
+    clips.get(id)?.request?.abort();
+    clips.delete(id);
+  }
+  function warm(){
+    const visit=++revision;
+    clearTimeout(warmTimer);
+    if(!enabled)return;
+    const ids=canPrepare()?neighbours().map(c=>c.id):[];
+    for(const id of clips.keys())if(!ids.includes(id))discard(id);
+    if(!ids.length)return;
+    // Let the current gesture, playback and model take precedence.
+    warmTimer=setTimeout(async()=>{
+      for(const id of ids){
+        if(visit!==revision||!canPrepare())return;
+        if(clips.has(id)||active?.id===id)continue;
+        const request=new AbortController();
+        const clip={request};
+        clips.set(id,clip);
+        try{
+          const response=await fetch(recording('card',id),{signal:request.signal,priority:'low'});
+          if(!response.ok||response.headers.get('content-type')?.includes('text/html'))throw Error();
+          const blob=await response.blob();
+          if(!blob.size)throw Error();
+          clip.blob=blob.slice(0,blob.size,'audio/mpeg');
+          clip.request=null;
+        }catch{
+          if(clips.get(id)===clip)clips.delete(id);
+        }
+      }
+    },120);
+  }
   function clock(seconds){
     const t=Math.max(0,Math.round(seconds));
     return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
@@ -40,8 +76,11 @@ export function narrator({notice,duck}){
     if(!active)return;
     const {player,button,part,range,time,request,url}=active;
     active=null;
-    request?.abort();
+    player.muted=true;
+    player.onpause=player.onplaying=player.onended=player.onerror=null;
+    player.onloadedmetadata=player.ontimeupdate=null;
     player.pause();
+    request?.abort();
     player.removeAttribute('src');
     player.load();
     if(url)URL.revokeObjectURL(url);
@@ -61,7 +100,7 @@ export function narrator({notice,duck}){
     display(button,part,'paused');
   }
   async function play(track){
-    const {button,part,player,src}=track;
+    const {button,part,player,src,id}=track;
     display(button,part,'waiting');
     try{
       // Some static hosts serve a complete 200 response to byte range requests.
@@ -73,19 +112,35 @@ export function narrator({notice,duck}){
           if(!response.ok)throw Error('Missing story');
           const file=await response.blob();
           if(active!==track)return;
-          track.url=URL.createObjectURL(file);
+          track.url=URL.createObjectURL(file.slice(0,file.size,'audio/mpeg'));
+        }else{
+          // A cold tap must call play in this very gesture, including on iOS.
+          const clip=clips.get(id);
+          if(clip?.blob)track.url=URL.createObjectURL(clip.blob);
+          else if(clip)discard(id);
         }
         player.src=track.url||src;
       }
       await player.play();
+      if(active!==track)player.pause();
     }catch(error){
-      if(active!==track||error.name==='AbortError')return;
+      if(active!==track)return;
+      if(error.name==='AbortError'){
+        if(button.dataset.state==='waiting')stop();
+        return;
+      }
       // A web view may require another gesture after an asynchronous download.
-      if(error.name==='NotAllowedError'&&player.src)display(button,part);
+      if(error.name==='NotAllowedError'&&player.src){
+        display(button,part);
+        const msg='Запись готова. Нажми "Слушать" ещё раз, чтобы включить звук.';
+        if(track.range)button.closest('.story-player').nextElementSibling.textContent=msg;
+        else notice(msg);
+      }
       else track.fail();
     }
   }
   function bind(button,id,part){
+    if(part==='card')warm();
     const row=button.closest('.story-player');
     const range=row?.querySelector('input'),time=row?.querySelector('time');
     if(time)import('./durations.js').then(({seconds})=>{
@@ -94,19 +149,21 @@ export function narrator({notice,duck}){
       if(active?.button!==button)time.textContent=time.dataset.length;
     }).catch(()=>{});
     if(range)range.oninput=()=>{
-      if(active?.button!==button)return;
+      if(active?.button!==button||active.id!==id)return;
       active.player.currentTime=+range.value;
       progress(active);
     };
     button.onclick=()=>{
-      if(active?.button!==button)stop();
+      if(id!==neighbours()[0].id||document.hidden)return;
+      if(active?.button!==button||active.id!==id)stop();
       if(active&&button.dataset.state==='waiting'){stop();return}
       if(active&&!active.player.paused){pause();return}
       if(!active){
         const player=new Audio();
-        const track=active={button,part,player,range,time,src:'./voice/'+part+'/'+id+'.mp3'};
+        const track=active={id,button,part,player,range,time,src:recording(part,id)};
         const fail=()=>{
           if(active!==track)return;
+          if(part==='card')discard(id);
           stop();
           const msg='Запись не загрузилась. Нажми ещё раз, чтобы повторить.';
           if(row)row.nextElementSibling.textContent=msg;
@@ -117,7 +174,9 @@ export function narrator({notice,duck}){
         player.onerror=fail;
         player.onloadedmetadata=player.ontimeupdate=()=>progress(track);
         player.onplaying=()=>{
-          if(active===track&&!player.paused)display(button,part,'playing');
+          if(active!==track||player.paused)return;
+          display(button,part,'playing');
+          if(part==='card'){enabled=true;warm()}
         };
         player.onpause=()=>{
           if(active===track&&player.paused&&!player.ended)display(button,part,'paused');
@@ -127,7 +186,10 @@ export function narrator({notice,duck}){
       play(active);
     };
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)pause();
+    warm();
+  });
   window.addEventListener('pagehide',stop);
   return {bind,stop,get part(){return active?.part},get playing(){return active?.button.dataset.state==='playing'}};
 }
