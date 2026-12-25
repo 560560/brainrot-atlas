@@ -1,5 +1,4 @@
-// id | Russian display lines | original name | search aliases | habitat | field identification | scenery
-const catalogue = `
+const g=`
 tralalero|Тралалеро/Тралала|Tralalero Tralala|тралялеро тралалейло тралалело tralalelo|Побережье Тралала|У этой акулы три синие кроссовки. Две на боковых плавниках и одна под хвостом. На поворотах она бывает быстрее самой акулы.|beach
 bombardiro|Бомбардиро/Крокодило|Bombardiro Crocodilo|бомбардино бомбардило бомбондиро bombardino crocodillo|Затерянная долина|Два винта, хвост и широкие крылья. У Бомбардиро есть верный способ отличиться от других самолётов. Достаточно улыбнуться.|canopy
 sahur|Тунг Тунг/Тунг Сахур|Tung Tung Tung Sahur|тун сахор тунгтунгтунг|Деревня перед рассветом|Глаза круглые, улыбка до ушей, в руке тяжёлая бита. А если заглянуть Сахуру на макушку, можно по кольцам сосчитать, сколько ему лет.|village
@@ -144,29 +143,5 @@ jobcitos|Лос Джобситос|Los Jobcitos||Площадь вакансий
 sixes|Лос Сикс/Севен|Los 67|67 los six seven|Счётная башня|Три шестёрки взяли за руки три семёрки. В каждой паре два глаза и две ноги, поровну на обе цифры.|village|sixseven
 tortus|Лос Тортус|Los Tortus||Песчаный перешеек|У трёх черепашек розовые панцири с зелёными чешуйками. Издалека их легко принять за спелые драконьи фрукты.|beach|tortugini
 burritos|Лос Но-о-оу Май/Хотспотситос|Los Nooo My Hotspotsitos|но ноу|Окна с интернетом|У каждого из трёх буррито в руках телефон. Слёзы у всех в три ручья, а полоски связи ни одной.|skyline|noo
-`;
-
-export const biomes = {
-  beach:['Берег','Побережье','#c5eeff'], village:['Город','Деревня','#d1dafa'],
-  desert:['Равнины','Пустыня','#ffdeac'],
-  clouds:['Небо','Закат','#ffdbb5'],
-  scene:['Сцена и кафе','Театр','#ffd4e3'],
-  orchard:['Лес','Сад','#fde5ab'], river:['Берег','Река','#bbdeed'],
-  train:['Равнины','Железная дорога','#f4e3bf'], bakery:['Сцена и кафе','Пекарня','#ffe0c5'],
-  square:['Город','Площадь','#faddbc'], bamboo:['Лес','Бамбук','#c3ebc6'],
-  reef:['Берег','Риф','#9dd6f0'],
-  harbor:['Берег','Пристань','#bee3fb'],
-  snow:['Берег','Льды','#cfddff'], sea:['Берег','Глубины','#a7e6ea'],
-  canopy:['Небо','Небо','#cdeafa'], space:['Небо','Космос','#ded3ff'],
-  city:['Город','Город','#ffddb5'],
-  skyline:['Город','Крыши','#e2cdef'], cafe:['Сцена и кафе','Кафе','#ffdab9'],
-  forest:['Лес','Лес','#c0e8d5'],
-  jungle:['Лес','Джунгли','#d2ecab'], garden:['Лес','Сад','#ffdfeb'],
-  field:['Равнины','Поля','#f9edb7'],
-};
-export const creatures=catalogue.trim().split('\n').map((line,i)=>{
-  const [id,title,original,aliases,habitat,description,scene,parent]=line.split('|');
-  const [family,biome,color]=biomes[scene];
-  const lines=title.split('/');
-  return {id,index:i,name:lines.join(' '),lines,original,aliases,habitat,description,scene,parent,biome,family,color};
-});
+`,f={beach:["Берег","Побережье","#c5eeff"],village:["Город","Деревня","#d1dafa"],desert:["Равнины","Пустыня","#ffdeac"],clouds:["Небо","Закат","#ffdbb5"],scene:["Сцена и кафе","Театр","#ffd4e3"],orchard:["Лес","Сад","#fde5ab"],river:["Берег","Река","#bbdeed"],train:["Равнины","Железная дорога","#f4e3bf"],bakery:["Сцена и кафе","Пекарня","#ffe0c5"],square:["Город","Площадь","#faddbc"],bamboo:["Лес","Бамбук","#c3ebc6"],reef:["Берег","Риф","#9dd6f0"],harbor:["Берег","Пристань","#bee3fb"],snow:["Берег","Льды","#cfddff"],sea:["Берег","Глубины","#a7e6ea"],canopy:["Небо","Небо","#cdeafa"],space:["Небо","Космос","#ded3ff"],city:["Город","Город","#ffddb5"],skyline:["Город","Крыши","#e2cdef"],cafe:["Сцена и кафе","Кафе","#ffdab9"],forest:["Лес","Лес","#c0e8d5"],jungle:["Лес","Джунгли","#d2ecab"],garden:["Лес","Сад","#ffdfeb"],field:["Равнины","Поля","#f9edb7"]},m=g.trim().split(`
+`).map((o,r)=>{const[n,e,t,l,c,s,a,u]=o.split("|"),[b,p,d]=f[a],i=e.split("/");return{id:n,index:r,name:i.join(" "),lines:i,original:t,aliases:l,habitat:c,description:s,scene:a,parent:u,biome:p,family:b,color:d}});export{f as biomes,m as creatures};

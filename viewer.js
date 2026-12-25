@@ -1,12 +1,4 @@
-// A restrictive CSP can disable WebAssembly even when the API exists.
-const decoderReady=import('./vendor/decode.js').then(async ({MeshoptDecoder})=>{
-  if(!MeshoptDecoder.supported)throw new Error('Wasm unavailable');
-  await MeshoptDecoder.ready;
-  return MeshoptDecoder;
-}).catch(async()=> (await import('./vendor/decode-js.js')).MeshoptDecoder);
-
-// The build packs 3 signed coordinates, occlusion, metal, normal, roughness and sRGB-like pigment into 16 bytes.
-const vertex = `#version 300 es
+const C=import("./vendor/decode.js").then(async({MeshoptDecoder:o})=>{if(!o.supported)throw new Error("Wasm unavailable");return await o.ready,o}).catch(async()=>(await import("./vendor/decode-js.js")).MeshoptDecoder),M=`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec2 properties;
 layout(location=2) in vec3 normal;
@@ -25,8 +17,7 @@ void main(){
   N=turn*normal;
   base=pigment*pigment;
   finish=vec3(properties.x,properties.y,roughness);
-}`;
-const fragment = `#version 300 es
+}`,G=`#version 300 es
 precision highp float;
 in vec3 N;
 in vec3 base;
@@ -66,133 +57,4 @@ void main() {
   color=mix(color,vec3(1.)-.18*exp(-max(color-.82,0.)/.18),step(.82,color));
   float opacity=alpha<1.?min(.78,alpha*.6+spec*1.65+fres*.5):1.;
   outColor=vec4(pow(max(color,vec3(.0001)),vec3(.47)),opacity);
-}`;
-
-function link(gl){
-  const program=gl.createProgram();
-  for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
-    const s=gl.createShader(type);
-    gl.shaderSource(s,src);
-    gl.compileShader(s);
-    gl.attachShader(program,s);
-    gl.deleteShader(s);
-  }
-  gl.linkProgram(program);
-  return program;
-}
-
-function use(gl,program){
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
-    const msg='WebGL: '+gl.getProgramInfoLog(program);
-    gl.deleteProgram(program);
-    throw new Error(msg);
-  }
-  gl.useProgram(program);
-}
-
-export async function decode(data) {
-  const MeshoptDecoder=await decoderReady;
-  const [count,length,opaque,offset]=new Uint32Array(data,0,4);
-  const [width,height,cx,cy,radius]=new Float32Array(data,16,5);
-  if(count>200000||length>900000||opaque>length||offset+36>=data.byteLength)throw new Error('Malformed model');
-  const points=new Uint8Array(count*16);
-  const bytes=count<=65535?2:4;
-  const index=new Uint8Array(length*bytes);
-  MeshoptDecoder.decodeVertexBuffer(points,count,16,new Uint8Array(data,36,offset));
-  MeshoptDecoder.decodeIndexBuffer(index,length,bytes,new Uint8Array(data,36+offset));
-  return {points,index,bytes,opaque,length,width,height,cx,cy,radius};
-}
-
-function context(canvas,offline){
-  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false,
-    preserveDrawingBuffer:offline,powerPreference:'low-power',stencil:false});
-  if(!gl)throw new Error('WebGL 2 unavailable');
-  return gl;
-}
-
-// Keep the build-time API synchronous for the portrait exporter.
-export function viewer(canvas,offline=false){
-  const gl=context(canvas,offline);
-  return renderer(canvas,gl,link(gl));
-}
-
-export async function prepareViewer(canvas){
-  const gl=context(canvas,false);
-  const parallel=gl.getExtension('KHR_parallel_shader_compile');
-  const program=link(gl);
-  if(parallel){
-    while(!gl.getProgramParameter(program,parallel.COMPLETION_STATUS_KHR)){
-      if(gl.isContextLost())throw new Error('WebGL context lost');
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-    }
-  }
-  return renderer(canvas,gl,program);
-}
-
-function renderer(canvas,gl,program){
-  use(gl,program);
-  const coord=name=>gl.getUniformLocation(program,name);
-  const uniforms=['turn','scale','center','alpha'].map(coord);
-  const vao=gl.createVertexArray();
-  gl.bindVertexArray(vao);
-  const vbo=gl.createBuffer(),ibo=gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);
-  for(const [i,n,type,offset] of [[0,3,gl.SHORT,0],[1,2,gl.UNSIGNED_BYTE,6],[2,3,gl.BYTE,8],[3,1,gl.UNSIGNED_BYTE,11],[4,3,gl.UNSIGNED_BYTE,12]]){
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i,n,type,true,16,offset);
-  }
-  gl.enable(gl.DEPTH_TEST);
-  gl.clearColor(0,0,0,0);
-  let current;
-  const matrix=new Float32Array(9);
-  return {
-    load(model){
-      current=model;
-      gl.bufferData(gl.ARRAY_BUFFER,model.points,gl.STATIC_DRAW);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,model.index,gl.STATIC_DRAW);
-    },
-    // Orthographic framing provides the same silhouette on a poster, phone and wide screen.
-    draw(yaw=0,pitch=0,zoom=1,relativeSize=1){
-      if(!current)return;
-      gl.viewport(0,0,canvas.width,canvas.height);
-      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch+.17),d=Math.sin(pitch+.17);
-      matrix.set([a,b*d,-b*c,0,c,d,b,-a*d,a*c]);
-      const {width,height,cx,cy,opaque,length,bytes,radius}=current;
-      const aspect=canvas.width/canvas.height;
-      const fit=Math.max(height,width);
-      const movement=Math.min(1,Math.hypot(Math.sin(yaw*.5)*2,pitch)*1.3);
-      const space=fit+Math.max(0,2*radius-fit)*movement;
-      const scale=1.86*zoom*relativeSize/space;
-      gl.uniformMatrix3fv(uniforms[0],false,matrix);
-      gl.uniform2f(uniforms[1],scale/aspect,scale);
-      gl.uniform2f(uniforms[2],cx*(1-movement),cy*(1-movement));
-      gl.uniform1f(uniforms[3],1);
-      const type=bytes===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
-      gl.drawElements(gl.TRIANGLES,opaque,type,0);
-      if(length>opaque){
-        gl.enable(gl.CULL_FACE);
-        gl.enable(gl.BLEND);
-        gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-        gl.uniform1f(uniforms[3],.15);
-        gl.drawElements(gl.TRIANGLES,length-opaque,type,opaque*bytes);
-        gl.disable(gl.BLEND);
-        gl.disable(gl.CULL_FACE);
-      }
-      return height/space;
-    },
-    release(){
-      current=null;
-      gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,0,gl.STATIC_DRAW);
-    },
-    dispose(){
-      current=null;
-      gl.deleteBuffer(vbo);
-      gl.deleteBuffer(ibo);
-      gl.deleteVertexArray(vao);
-      gl.deleteProgram(program);
-    }
-  };
-}
+}`;function N(o){const e=o.createProgram();for(const[t,a]of[[o.VERTEX_SHADER,M],[o.FRAGMENT_SHADER,G]]){const r=o.createShader(t);o.shaderSource(r,a),o.compileShader(r),o.attachShader(e,r),o.deleteShader(r)}return o.linkProgram(e),e}function H(o,e){if(!o.getProgramParameter(e,o.LINK_STATUS)){const t="WebGL: "+o.getProgramInfoLog(e);throw o.deleteProgram(e),new Error(t)}o.useProgram(e)}async function z(o){const e=await C,[t,a,r,f]=new Uint32Array(o,0,4),[m,p,c,d,n]=new Float32Array(o,16,5);if(t>2e5||a>9e5||r>a||f+36>=o.byteLength)throw new Error("Malformed model");const i=new Uint8Array(t*16),s=t<=65535?2:4,u=new Uint8Array(a*s);return e.decodeVertexBuffer(i,t,16,new Uint8Array(o,36,f)),e.decodeIndexBuffer(u,a,s,new Uint8Array(o,36+f)),{points:i,index:u,bytes:s,opaque:r,length:a,width:m,height:p,cx:c,cy:d,radius:n}}function B(o,e){const t=o.getContext("webgl2",{alpha:!0,antialias:!0,premultipliedAlpha:!1,preserveDrawingBuffer:e,powerPreference:"low-power",stencil:!1});if(!t)throw new Error("WebGL 2 unavailable");return t}function Y(o,e=!1){const t=B(o,e);return U(o,t,N(t))}async function O(o){const e=B(o,!1),t=e.getExtension("KHR_parallel_shader_compile"),a=N(e);if(t)for(;!e.getProgramParameter(a,t.COMPLETION_STATUS_KHR);){if(e.isContextLost())throw new Error("WebGL context lost");await new Promise(r=>requestAnimationFrame(r))}return U(o,e,a)}function U(o,e,t){H(e,t);const a=n=>e.getUniformLocation(t,n),r=["turn","scale","center","alpha"].map(a),f=e.createVertexArray();e.bindVertexArray(f);const m=e.createBuffer(),p=e.createBuffer();e.bindBuffer(e.ARRAY_BUFFER,m),e.bindBuffer(e.ELEMENT_ARRAY_BUFFER,p);for(const[n,i,s,u]of[[0,3,e.SHORT,0],[1,2,e.UNSIGNED_BYTE,6],[2,3,e.BYTE,8],[3,1,e.UNSIGNED_BYTE,11],[4,3,e.UNSIGNED_BYTE,12]])e.enableVertexAttribArray(n),e.vertexAttribPointer(n,i,s,!0,16,u);e.enable(e.DEPTH_TEST),e.clearColor(0,0,0,0);let c;const d=new Float32Array(9);return{load(n){c=n,e.bufferData(e.ARRAY_BUFFER,n.points,e.STATIC_DRAW),e.bufferData(e.ELEMENT_ARRAY_BUFFER,n.index,e.STATIC_DRAW)},draw(n=0,i=0,s=1,u=1){if(!c)return;e.viewport(0,0,o.width,o.height),e.clear(e.COLOR_BUFFER_BIT|e.DEPTH_BUFFER_BIT);const h=Math.cos(n),v=Math.sin(n),E=Math.cos(i+.17),A=Math.sin(i+.17);d.set([h,v*A,-v*E,0,E,A,v,-h*A,h*E]);const{width:L,height:y,cx:F,cy:D,opaque:l,length:_,bytes:x,radius:I}=c,P=o.width/o.height,R=Math.max(y,L),w=Math.min(1,Math.hypot(Math.sin(n*.5)*2,i)*1.3),b=R+Math.max(0,2*I-R)*w,T=1.86*s*u/b;e.uniformMatrix3fv(r[0],!1,d),e.uniform2f(r[1],T/P,T),e.uniform2f(r[2],F*(1-w),D*(1-w)),e.uniform1f(r[3],1);const S=x===2?e.UNSIGNED_SHORT:e.UNSIGNED_INT;return e.drawElements(e.TRIANGLES,l,S,0),_>l&&(e.enable(e.CULL_FACE),e.enable(e.BLEND),e.blendFuncSeparate(e.SRC_ALPHA,e.ONE_MINUS_SRC_ALPHA,e.ONE,e.ONE_MINUS_SRC_ALPHA),e.uniform1f(r[3],.15),e.drawElements(e.TRIANGLES,_-l,S,l*x),e.disable(e.BLEND),e.disable(e.CULL_FACE)),y/b},release(){c=null,e.bufferData(e.ARRAY_BUFFER,0,e.STATIC_DRAW),e.bufferData(e.ELEMENT_ARRAY_BUFFER,0,e.STATIC_DRAW)},dispose(){c=null,e.deleteBuffer(m),e.deleteBuffer(p),e.deleteVertexArray(f),e.deleteProgram(t)}}}export{z as decode,O as prepareViewer,Y as viewer};
