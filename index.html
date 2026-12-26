@@ -8,14 +8,14 @@
 <title>Brainrot Atlas - энциклопедия брейнротов</title>
 <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="preload" href="./assets/unbounded-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./base.css">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./base.css?v=3">
+<link rel="stylesheet" href="./style.css?v=3">
 <link rel="modulepreload" href="./data.js">
 <link rel="modulepreload" href="./artwork.js">
 <link rel="modulepreload" href="./previews.js">
 <link rel="modulepreload" href="./rotation.js">
 <link rel="modulepreload" href="./models-cache.js">
-<link rel="modulepreload" href="./narrator.js">
+<link rel="modulepreload" href="./narrator.js?v=3">
 <link rel="modulepreload" href="./viewer.js">
 <link rel="modulepreload" href="./vendor/decode.js">
 <link rel="modulepreload" href="./framing.js">
@@ -27,8 +27,6 @@
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19.7 9.9C19.7 15.3 12 22 12 22S4.3 15.3 4.3 9.9a7.7 7.7 0 1 1 15.4 0Z"/><circle cx="12" cy="10" r="2.9"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.4C10 4.6 5.7 4 2 5v14c3.9-1 7.2-.5 10 1.1 2.8-1.6 6.1-2.1 10-1.1V5c-3.7-1-8-.4-10 1.4Zm0 0v13"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10.5 10.5 0 0 1 0 14"/></symbol>
-    <symbol id="i-silent" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4ZM16 10l5 5m0-5-5 5"/></symbol>
     <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m12-6h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4m12-6v4a2 2 0 0 1-2 2h-4"/></symbol>
     <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M9 8C5 8.5 1.5 10 1.5 12.5c0 3 6.1 5 12 4.7m2.8-.5c4-.9 6.2-2.4 6.2-4.2C22.5 10 19 8.5 15 8m-4.8 6.4 3.2 2.8-3.2 3.2"/><path d="M12 4.5v5"/></symbol>
     <symbol id="i-voice" viewBox="0 0 24 24"><path stroke-width="2.4" d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"/></symbol>
@@ -64,7 +62,6 @@
 <div class="header-tools">
 <button class="glass catalogue" id="open" aria-haspopup="dialog"><svg><use href="#i-grid"/></svg>Коллекция <b id="total"></b></button>
 <button id="random" class="round glass" title="Случайный герой" aria-label="Случайный герой"><svg><use href="#i-dice"/></svg></button>
-<button id="sound" class="round glass" title="Звуки природы" aria-label="Звуки природы" aria-pressed="false"><svg><use href="#i-silent"/></svg></button>
 </div>
 </header>
 <div class="copy" id="intro">
@@ -134,7 +131,7 @@
 <button class="round close" aria-label="Закрыть легенду" autofocus><svg><use href="#i-x"/></svg></button>
 <article id="article"></article>
 </dialog>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=3"></script>
 <script type="module" src="./visitors.js" data-metrika="115691707" fetchpriority="low"></script>
 </body>
 </html>
